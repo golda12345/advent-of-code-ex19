@@ -31,27 +31,28 @@ pub fn get_workflows(file_path: &str) -> Result<HashMap<String, Vec<workflow::Ru
         }
 
         let (workflow_name, rules_str) = scan_fmt!(&line, "{}{{{}}}", String, String)?;
-        let Some((conditional_rules_str, final_rule)) = rules_str.rsplit_once(',') else {
-            return Err(DataError::InvalidData);
-        };
+        let (conditional_rules_str, final_rule) =
+            rules_str.rsplit_once(',').ok_or(DataError::InvalidData)?;
 
-        let mut rules_vec: Vec<workflow::Rule> = Vec::new();
-        for rule_str in conditional_rules_str.split(',') {
-            let (rating_name, condition, value, dest) = scan_fmt!(
-                &rule_str,
-                "{[a-z]}{/[<>]/}{d}:{}",
-                String,
-                String,
-                u32,
-                String
-            )?;
-            rules_vec.push(Rule::new(
-                Some(workflow::RatingName::from_str(&rating_name)?),
-                Some(workflow::Condition::from_str(&condition)?),
-                Some(value),
-                dest,
-            ));
-        }
+        let mut rules_vec = conditional_rules_str
+            .split(",")
+            .map(|rule_str| {
+                let (rating_name, condition, value, dest) = scan_fmt!(
+                    &rule_str,
+                    "{[a-z]}{/[<>]/}{d}:{}",
+                    String,
+                    String,
+                    u32,
+                    String
+                )?;
+                Ok(Rule::new(
+                    Some(workflow::RatingName::from_str(&rating_name)?),
+                    Some(workflow::Condition::from_str(&condition)?),
+                    Some(value),
+                    dest,
+                ))
+            })
+            .collect::<Result<Vec<workflow::Rule>, DataError>>()?;
 
         // Final rule that is the "else" clause
         rules_vec.push(Rule::new(None, None, None, String::from(final_rule)));
@@ -70,9 +71,7 @@ pub fn get_ratings_list(
 ) -> Result<Vec<HashMap<workflow::RatingName, u32>>, DataError> {
     let file_data = fs::read_to_string(file_path)?;
 
-    let Some((_, all_ratings_str)) = file_data.split_once("\n\n") else {
-        return Err(DataError::InvalidData);
-    };
+    let (_, all_ratings_str) = file_data.split_once("\n\n").ok_or(DataError::InvalidData)?;
 
     let mut ratings_list = Vec::new();
     for ratings_str in all_ratings_str.lines() {
