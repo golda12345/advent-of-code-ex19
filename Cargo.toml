@@ -1,0 +1,9 @@
+[package]
+name = "ex19"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+scan_fmt = "0.2.6"
+thiserror = "2.0.24"
